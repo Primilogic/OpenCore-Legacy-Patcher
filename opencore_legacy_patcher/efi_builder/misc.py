@@ -12,7 +12,7 @@ from . import support, usb_map
 
 from .. import constants
 
-from ..support import generate_smbios
+from ..support import generate_smbios, target_display
 from ..detections import device_probe
 
 from ..datasets import (
@@ -48,6 +48,7 @@ xw
         self._restrict_events_handling()
         self._firewire_handling()
         self._topcase_handling()
+        target_display.configure(self.config, self.constants, self.model)
         self._thunderbolt_handling()
         self._webcam_handling()
         self._usb_handling()

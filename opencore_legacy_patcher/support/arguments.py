@@ -11,7 +11,7 @@ import subprocess
 
 from pathlib import Path
 
-from . import subprocess_wrapper
+from . import subprocess_wrapper, target_display
 
 from .. import constants
 
@@ -271,4 +271,8 @@ If you plan to create the USB for another machine, please select the "Change Mod
             self.constants.allow_oc_everywhere = True
             self.constants.serial_settings = "None"
 
+        if self.args.target_display:
+            if not target_display.supported(self.constants):
+                raise ValueError("Target Display Mode requires a local iMac14,3 with Sequoia and Thunderbolt enabled.")
+            self.constants.enable_target_display = True
         build.BuildOpenCore(self.constants.custom_model or self.constants.computer.real_model, self.constants)

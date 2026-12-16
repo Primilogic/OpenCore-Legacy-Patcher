@@ -13,6 +13,7 @@ import threading
 import webbrowser
 
 from pathlib import Path
+from ..support import target_display
 from base64 import b64encode
 from html import escape
 from io import BytesIO
@@ -85,7 +86,7 @@ class MainFrame(wx.Frame):
         logo.Centre(wx.HORIZONTAL)
 
         # Title label: OpenCore Legacy Patcher v{X.Y.Z}
-        title_label = wx.StaticText(self, label=f"OpenCore Legacy Patcher", pos=(-1, 128))
+        title_label = wx.StaticText(self, label="OCLP TDM RC5" if target_display.local_build() else "OpenCore Legacy Patcher", pos=(-1, 128))
         title_label.SetFont(gui_support.font_factory(25, wx.FONTWEIGHT_BOLD))
         title_label.Centre(wx.HORIZONTAL)
 
@@ -143,6 +144,14 @@ class MainFrame(wx.Frame):
                 "icon": str(self.constants.icns_resource_path / "OC-Support.icns"),
             },
         }
+        if target_display.local_build():
+            menu_buttons["Build and Install OpenCore"]["description"] = [
+                "Build a local EFI for inspection.", "Use Settings → TDM to configure it.",
+                "The installed EFI stays unchanged."]
+            for option in ("Post-Install Root Patch", "Create macOS Installer"):
+                menu_buttons[option]["description"] = ["Open the signed RC5 app", "for privileged operations."]
+                menu_buttons[option]["function"] = lambda _: target_display.open_signed_patcher()
+
         button_x = 30
         button_y = model_label.GetPosition()[1] + 30
         rollover = len(menu_buttons) / 2
@@ -188,6 +197,8 @@ class MainFrame(wx.Frame):
 
             if button_name == "Build and Install OpenCore":
                 self.build_button = button
+                if target_display.local_build():
+                    button.SetLabel("Build OpenCore")
                 if gui_support.CheckProperties(self.constants).host_can_build() is False:
                     button.Disable()
             elif button_name == "Post-Install Root Patch":
@@ -264,7 +275,8 @@ class MainFrame(wx.Frame):
             )
             self.Close()
 
-        threading.Thread(target=self._check_for_updates).start()
+        if not target_display.local_build():
+            threading.Thread(target=self._check_for_updates).start()
 
 
     def _check_for_updates(self):

@@ -230,6 +230,7 @@ class Constants:
         ## Miscellaneous build settings
         self.disallow_cpufriend:     bool = False  # Disable CPUFriend
         self.enable_wake_on_wlan:    bool = False  # Allow Wake on WLAN for modern Broadcom
+        self.enable_target_display: bool = False  # Experimental Sequoia receiver
         self.disable_tb:             bool = False  # Disable Thunderbolt Controller
         self.dGPU_switch:            bool = False  # Set Display GPU Switching for Windows
         self.force_surplus:          bool = False  # Force SurPlus patch in newer OSes

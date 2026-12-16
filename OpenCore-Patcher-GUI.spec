@@ -16,10 +16,18 @@ sys.path.append(os.path.abspath(os.getcwd()))
 from opencore_legacy_patcher import constants
 
 block_cipher = None
+tdm_local = os.environ.get("OCLP_TDM_LOCAL") == "1"
+if tdm_local:
+    resources = Path("/Applications/OpenCore-Patcher.app/Contents/Resources")
+    output_name = "OCLP TDM RC5.app"
+else:
+    resources = Path(".")
+    output_name = "OpenCore-Patcher.app"
+
 
 datas = [
-   ('payloads.dmg', '.'),
-   ('Universal-Binaries.dmg', '.'),
+   (str(resources / 'payloads.dmg'), '.'),
+   (str(resources / 'Universal-Binaries.dmg'), '.'),
    ('opencore_legacy_patcher/wx_gui/credits.html', 'opencore_legacy_patcher/wx_gui'),
 ]
 
@@ -56,7 +64,7 @@ exe = EXE(pyz,
           upx=True,
           console=False,
           disable_windowed_traceback=False,
-          target_arch="universal2",
+          target_arch="x86_64" if tdm_local else "universal2",
           codesign_identity=None,
           entitlements_file=None)
 
@@ -70,11 +78,11 @@ coll = COLLECT(exe,
                name='OpenCore-Patcher')
 
 app = BUNDLE(coll,
-             name='OpenCore-Patcher.app',
+             name=output_name,
              icon="payloads/Icon/AppIcons/OC-Patcher.icns",
-             bundle_identifier="com.dortania.opencore-legacy-patcher",
+             bundle_identifier="org.oclpcommunity.TDMPatcher" if tdm_local else "com.dortania.opencore-legacy-patcher",
              info_plist={
-                "CFBundleName": "OpenCore Legacy Patcher",
+                "CFBundleName": "OCLP TDM RC5" if tdm_local else "OpenCore Legacy Patcher",
                 "CFBundleVersion": constants.Constants().patcher_version,
                 "CFBundleShortVersionString": constants.Constants().patcher_version,
                 "NSHumanReadableCopyright": constants.Constants().copyright_date,
@@ -86,3 +94,15 @@ app = BUNDLE(coll,
                 "NSPrincipalClass": "NSApplication",
                 "CFBundleIconName": "oclp",
              })
+
+# Keep the audio helper as a separate bundle so consent follows the helper.
+from shutil import copytree, copy2
+contents = Path(DISTPATH) / output_name / "Contents"
+if not tdm_local or not Path("build/TDM Audio.app").is_dir():
+    subprocess.run([sys.executable, "ci_tooling/tdm/build.py"], check=True)
+subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "build/TDM Audio.app"], check=True)
+copytree("build/TDM Audio.app", contents / "Helpers" / "TDM Audio.app")
+if tdm_local:
+    for icon in resources.glob("*.icns"):
+        copy2(icon, contents / "Resources" / icon.name)
+subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(contents.parent)], check=True)

@@ -3,6 +3,7 @@ gui_build.py: Generate UI for Building OpenCore
 """
 
 import wx
+from ..support import target_display
 import logging
 import threading
 import traceback
@@ -120,6 +121,11 @@ class BuildFrame(wx.Frame):
                 style=wx.OK | wx.ICON_ERROR
             )
             dialog.ShowModal()
+            return
+
+        if target_display.local_build():
+            wx.MessageBox("Build complete. Copy the generated EFI from the Finder window before closing this app. The live EFI has not changed.", "OCLP TDM RC5")
+            target_display.run("/usr/bin/open", str(self.constants.opencore_release_folder))
             return
 
         dialog = wx.MessageDialog(

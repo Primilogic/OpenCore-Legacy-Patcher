@@ -24,6 +24,7 @@ from ..support import (
     defaults,
     generate_smbios,
     network_handler,
+    target_display,
     subprocess_wrapper
 )
 from ..datasets import (
@@ -202,7 +203,7 @@ class SettingsFrame(wx.Frame):
                 elif setting_info["type"] == "button":
                     button = wx.Button(panel, label=setting, pos=(width + 25, 10 + height), size = (200,-1))
                     button.SetFont(gui_support.font_factory(13, wx.FONTWEIGHT_NORMAL))
-                    button.Bind(wx.EVT_BUTTON, lambda event, variable=setting: self.settings[tab][variable]["function"](event))
+                    button.Bind(wx.EVT_BUTTON, setting_info["function"])
                     height += 10
 
                 else:
@@ -819,7 +820,57 @@ class SettingsFrame(wx.Frame):
             },
         }
 
+        if target_display.supported(self.constants):
+            settings["TDM"] = {
+                "Target Display Mode (experimental)": {"type": "title"},
+                "Enable TDM in OpenCore": {
+                    "type": "checkbox",
+                    "variable": "enable_target_display",
+                    "value": self.constants.enable_target_display,
+                    "warning": "Add tbdp=2 to future builds for this iMac? This affects Thunderbolt DisplayPort paths for all systems using that EFI. Keep a bootable backup. Video also requires the receiver service.",
+                    "description": ["Use the compatible DisplayPort adapter", "in future EFI builds for this iMac."],
+                },
+                "Check receiver": {
+                    "type": "button", "function": self.on_tdm_check,
+                    "description": ["Check the running EFI, video service", "and per-user audio setup."],
+                },
+                "Set up video": {
+                    "type": "button", "function": self.on_tdm_video,
+                    "description": ["Use a local Apple-signed Sonoma dpd.", "Keep an existing installation intact."],
+                },
+                "Audio at login": {
+                    "type": "button", "function": self.on_tdm_audio,
+                    "description": ["Enable or disable digital passthrough", "for this account during TDM."],
+                },
+            }
         return settings
+
+    def _tdm_action(self, action):
+        try:
+            message = action()
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            message = getattr(error, "stderr", None) or str(error)
+        wx.MessageBox(message, "Target Display Mode", wx.OK, self.frame_modal)
+
+    def on_tdm_check(self, event):
+        self._tdm_action(target_display.report)
+
+    def on_tdm_video(self, event):
+        if target_display.VIDEO_PLIST.exists():
+            self.on_tdm_check(event)
+            return
+        with wx.FileDialog(self.frame_modal, "Choose dpd from Sonoma 14.5 (23F79)",
+                           style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
+            if dialog.ShowModal() == wx.ID_OK:
+                self._tdm_action(lambda: target_display.install_video(Path(dialog.GetPath())))
+
+    def on_tdm_audio(self, event):
+        enable = not target_display.audio_paths()[1].exists()
+        prompt = ("Start TDM Audio at login? Grant audio input access to this helper for the hidden digital input. No audio is saved."
+                  if enable else "Stop TDM Audio and disable it at login? The app will remain installed.")
+        if wx.MessageBox(prompt, "Target Display Mode", wx.YES_NO | wx.NO_DEFAULT,
+                         self.frame_modal) == wx.YES:
+            self._tdm_action(lambda: target_display.audio_login(enable) or target_display.report())
 
 
     def on_model_choice(self, event: wx.Event, model_choice: wx.Choice) -> None:
