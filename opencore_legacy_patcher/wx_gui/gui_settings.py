@@ -838,6 +838,11 @@ class SettingsFrame(wx.Frame):
                     "type": "button", "function": self.on_tdm_video,
                     "description": ["Use a local Apple-signed Sonoma dpd.", "Keep an existing installation intact."],
                 },
+                "TDM audio column": {"type": "wrap_around"},
+                "Restore 48 kHz": {
+                    "type": "button", "function": self.on_tdm_rate,
+                    "description": ["Check the TDM digital input rate.", "Ask before changing 44.1 to 48 kHz."],
+                },
                 "Audio at login": {
                     "type": "button", "function": self.on_tdm_audio,
                     "description": ["Enable or disable digital passthrough", "for this account during TDM."],
@@ -863,6 +868,15 @@ class SettingsFrame(wx.Frame):
                            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
             if dialog.ShowModal() == wx.ID_OK:
                 self._tdm_action(lambda: target_display.install_video(Path(dialog.GetPath())))
+
+    def on_tdm_rate(self, event):
+        def confirm():
+            prompt = ("Change the TDM digital input from 44.1 to 48 kHz? "
+                      "The audio helper requires 48 kHz. macOS can save this setting. "
+                      "Speaker, microphone and default device settings stay unchanged.")
+            return wx.MessageBox(prompt, "Target Display Mode", wx.YES_NO | wx.NO_DEFAULT,
+                                 self.frame_modal) == wx.YES
+        self._tdm_action(lambda: target_display.restore_input_rate(confirm))
 
     def on_tdm_audio(self, event):
         enable = not target_display.audio_paths()[1].exists()

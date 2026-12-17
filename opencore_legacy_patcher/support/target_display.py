@@ -157,12 +157,49 @@ def audio_login(enable):
         raise
 
 
+def digital_input_rate(*, restore=False):
+    """Inspect by default. Repair only a verified 44.1 kHz digital input."""
+    tool = audio_source().parent / "TDMInputRate"
+    if not tool.is_file() or tool.is_symlink():
+        raise ValueError("Build TDMInputRate before checking the digital input.")
+    run("/usr/bin/codesign", "--verify", "--strict",
+        "-R=identifier org.oclpcommunity.TDMInputRate", str(tool))
+    args = ["--restore-48"] if restore else []
+    result = run(str(tool), *args, check=False)
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "Could not access the expected digital input.")
+    return int(result.stdout.strip())
+
+
+def input_status():
+    try:
+        hz = digital_input_rate()
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        return f"Digital input unavailable — {error}"
+    if hz == 48000:
+        return "Digital input — 48 kHz"
+    if hz == 44100:
+        return "Digital input — 44.1 kHz. Use Restore 48 kHz for TDM audio."
+    return f"Digital input — {hz} Hz. Unsupported rate. No change made."
+
+
+def restore_input_rate(confirm):
+    if digital_input_rate() != 44100:
+        return input_status()
+    if not confirm():
+        return "No change made."
+    if digital_input_rate(restore=True) != 48000 or digital_input_rate() != 48000:
+        raise ValueError("Could not verify 48 kHz. Check the digital input again.")
+    return "TDM digital input verified at 48 kHz."
+
+
 def report():
     checks = video_status()
     app, agent = audio_paths()
     checks["Audio app"] = app.is_dir()
     checks["Audio at login"] = agent.is_file() and agent.read_bytes() == audio_job(app)
-    return "\n".join(f"{key} — {'OK' if valid else 'check setup'}" for key, valid in checks.items())
+    lines = [f"{key} — {'OK' if valid else 'check setup'}" for key, valid in checks.items()]
+    return "\n".join(lines + [input_status()])
 
 
 def install_video(source):

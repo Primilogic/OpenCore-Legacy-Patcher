@@ -25,7 +25,7 @@ The receiver service was Apple-signed com.apple.dpd from macOS 14.5 (23F79). The
 
 ## Verification and limits
 
-The receiver service restarted automatically after each exit. After the second exit the new process owned the idle sink, the local panel was online at 1920 × 1080 and networking over the Thunderbolt bridge worked. Both tests used the same service-specific backlight restriction. A separate comparison on that boot reproduced the brightness crash when the same signed service ran directly. Retain both changes for this configuration. Sleep and wake, extended use, other peripherals, other models and OS upgrades remain unverified. See below for the separate audio test.
+The receiver service restarted automatically after each exit. After the second exit the new process owned the idle sink, the local panel was online at 1920 × 1080 and networking over the Thunderbolt bridge worked. Both tests used the same service-specific backlight restriction. A separate comparison on that boot reproduced the brightness crash when the same signed service ran directly. Retain both changes for this configuration. Sleep and wake, extended use, other peripherals, other models and future OS upgrades remain unverified. See below for the separate audio test.
 
 The [read-only port check](scripts/check-tdm-port.c) enumerates Thunderbolt DisplayPort outputs and checks the name of the client class expected by the legacy path. It does not open a user client or request activation.
 
@@ -54,6 +54,7 @@ Use the RC5 Python and PyInstaller dependencies, Apple command line tools, and m
 ```sh
 python3 -m unittest discover -s tests
 python3 ci_tooling/tdm/build.py
+python3 ci_tooling/tdm/build_rate.py
 OCLP_TDM_LOCAL=1 python3 -m PyInstaller --noconfirm OpenCore-Patcher-GUI.spec
 codesign --verify --strict --deep "dist/OCLP TDM RC5.app"
 ```
@@ -63,6 +64,16 @@ codesign --verify --strict --deep "dist/OCLP TDM RC5.app"
 3. After booting with the setting, use Check receiver. Set up video preserves an existing receiver. For a fresh install supply an unmodified Apple dpd from a local copy of Sonoma 14.5 build 23F79. This branch checks the size, SHA-256 and Apple signing requirement before launch. It creates /Library/LaunchDaemons/com.apple.dpd.plist and /Library/Application Support/LocalTDM with a service-specific sandbox profile. An existing receiver was used in the reported tests. The fresh install path still needs independent validation.
 4. Enable Audio at login in the same tab. The helper runs in the signed-in user's graphical session. Allow audio input when macOS asks. It opens the known digital input and internal speaker route only during active TDM. It does not record to disk or fall back to a microphone. The receiver needs 48 kHz stereo float digital input and either 44.1 or 48 kHz stereo float speaker output. Other routes and layouts are unsupported. Select the iMac output on the source Mac. Video also works at the login window with the tested daemon. Audio needs login.
 5. Press Command–F2 on the receiver to enter and exit. The signed-in trial on 15.6.1 with the bundled helper produced audible sound and video. The helper opened and released audio automatically over 61 seconds. It counted two buffer overruns, zero underruns and zero format errors. The microphone engine stayed idle at the sampled instant. This trial used the existing working video daemon and EFI. It does not establish upgrade compatibility.
+
+### Upgrade to Sequoia 15.8.4 (24H326)
+
+The first login after the update and the first RC5 root patch reboot both retained the selector and GFXPolicy1. A later stock RC5 Build and Install OpenCore replaced the EFI configuration. The next boot showed GFXPolicy2 and no selector. Applying only the branch's boot argument to the new RC5 configuration restored GFXPolicy1 on restart. The existing sandboxed daemon owned the sink, and the automatic audio helper launched with permission.
+
+The receiver entered native TDM, but the digital input was at 44.1 kHz. The helper requires 48 kHz and the audio engines stayed idle. With TDM still active, a standalone CoreAudio tool changed only the hidden digital input to 48 kHz. The helper then started automatically. The speaker output stayed at 44.1 kHz. The user confirmed clear sound and video. We have not established why the rate changed or whether the new rate survives another restart.
+
+**Check receiver** now reports the rate. **Restore 48 kHz** asks before changing a 44.1 kHz input. It leaves other rates alone, checks the device UID, source and format, and verifies the resulting nominal and stream rates. The separate tool preserves the audio app's identity. The live change used the standalone precursor. The packaged tool has been tested read-only at 48 kHz, with simulated confirmation and failure paths. The packaged write and undo actions still need a live trial.
+
+From a source build, run `build/TDMInputRate` to inspect the input. Explicitly use `--restore-48` to change 44.1 to 48 kHz. To reverse that change only, exit TDM and run `build/TDMInputRate --undo-44`. The current audio helper will stay silent at 44.1 kHz input.
 
 ### Reversal
 

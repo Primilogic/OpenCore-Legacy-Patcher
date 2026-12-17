@@ -90,3 +90,38 @@ class TDMServices(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     t.install_video(f)
                 call.assert_not_called()
+
+
+class TDMDigitalInputTests(unittest.TestCase):
+    def test_report_detects_rate_without_writing(self):
+        with patch.object(t, "digital_input_rate", return_value=44100) as read:
+            self.assertIn("Restore 48 kHz", t.input_status())
+            read.assert_called_once_with()
+
+    def test_no_change_when_declined(self):
+        with patch.object(t, "digital_input_rate", return_value=44100) as read:
+            self.assertEqual("No change made.", t.restore_input_rate(lambda: False))
+            read.assert_called_once_with()
+
+    def test_refuse_to_change_other_rates(self):
+        for hz in (32000, 48000, 96000):
+            with patch.object(t, "digital_input_rate", return_value=hz) as read:
+                t.restore_input_rate(lambda: self.fail("Unexpected change prompt"))
+                self.assertTrue(all(not call.kwargs for call in read.call_args_list))
+
+    def test_recheck_after_explicit_approval(self):
+        from unittest.mock import call
+        with patch.object(t, "digital_input_rate", side_effect=[44100, 48000, 48000]) as read:
+            self.assertIn("verified", t.restore_input_rate(lambda: True))
+            self.assertEqual(read.call_args_list, [call(), call(restore=True), call()])
+
+    def test_verify_failure_is_reported(self):
+        with patch.object(t, "digital_input_rate", side_effect=[44100, 48000, 44100]):
+            with self.assertRaisesRegex(ValueError, "verify"):
+                t.restore_input_rate(lambda: True)
+
+    def test_unavailable_device(self):
+        with patch.object(t, "digital_input_rate", side_effect=ValueError("No digital route")):
+            self.assertIn("No digital route", t.input_status())
+            with self.assertRaisesRegex(ValueError, "No digital route"):
+                t.restore_input_rate(lambda: self.fail("Unexpected change prompt"))

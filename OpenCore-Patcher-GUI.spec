@@ -102,6 +102,8 @@ if not tdm_local or not Path("build/TDM Audio.app").is_dir():
     subprocess.run([sys.executable, "ci_tooling/tdm/build.py"], check=True)
 subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "build/TDM Audio.app"], check=True)
 copytree("build/TDM Audio.app", contents / "Helpers" / "TDM Audio.app")
+subprocess.run([sys.executable, "ci_tooling/tdm/build_rate.py"], check=True)
+copy2("build/TDMInputRate", contents / "Helpers" / "TDMInputRate")
 if tdm_local:
     for icon in resources.glob("*.icns"):
         copy2(icon, contents / "Resources" / icon.name)
