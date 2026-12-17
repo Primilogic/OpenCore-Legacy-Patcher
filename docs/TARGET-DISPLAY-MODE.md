@@ -25,9 +25,24 @@ The receiver service was Apple-signed com.apple.dpd from macOS 14.5 (23F79). The
 
 ## Verification and limits
 
-The receiver service restarted automatically after each exit. After the second exit the new process owned the idle sink, the local panel was online at 1920 × 1080 and networking over the Thunderbolt bridge worked. Both tests used the same service-specific backlight restriction. A separate comparison on that boot reproduced the brightness crash when the same signed service ran directly. Retain both changes for this configuration. Audio, sleep and wake, extended use, other peripherals, other models and OS updates remain unverified.
+The receiver service restarted automatically after each exit. After the second exit the new process owned the idle sink, the local panel was online at 1920 × 1080 and networking over the Thunderbolt bridge worked. Both tests used the same service-specific backlight restriction. A separate comparison on that boot reproduced the brightness crash when the same signed service ran directly. Retain both changes for this configuration. Sleep and wake, other peripherals, other models and long-term use remain unverified.
 
 The [read-only port check](scripts/check-tdm-port.c) enumerates Thunderbolt DisplayPort outputs and checks the name of the client class expected by the legacy path. It does not open a user client or request activation.
+
+## Update and audio observations on Sequoia 15.8.4
+
+The same iMac14,3 moved to build 24H326 with OCLP 3.0.0 RC5. We recorded distinct stages to separate the effects of the OS update, root patching and rebuilding OpenCore.
+
+| Receiver checkpoint | Observation |
+|---|---|
+| First login after the OS update | The existing EFI still supplied `tbdp=2`. GFXPolicy1 was present before root patches. |
+| Restart after the first RC5 root patches | The selector and GFXPolicy1 remained present. The sandboxed daemon owned the sink. |
+| Restart after a stock RC5 OpenCore rebuild and install | Both the saved and effective boot arguments lacked the selector. The output used GFXPolicy2. |
+| Same RC5 configuration with only `tbdp=2` added | GFXPolicy1 returned. The receiver went from idle to active, and the tester confirmed an extended desktop over Thunderbolt. |
+
+Audio was a separate problem. In a logged-in session, an experimental helper routed the hidden digital input to the built-in speakers during TDM. The helper expected 48 kHz input and stayed idle at 44.1 kHz. With video still active, changing just the digital input to 48 kHz started playback. The speakers stayed at 44.1 kHz and the tester heard clear sound. This describes our helper's requirement. It does not establish a universal TDM rate requirement or the reason that the rate changed.
+
+These results are from a single pair of late-2013 Intel iMacs. The 15.8.4 test used receiver-side observations and human confirmation. Independent source-side resolution measurements came from the earlier 15.6.1 tests. The new configuration has not yet been retested before sign-in.
 
 ## Repeating the observation
 
@@ -43,4 +58,4 @@ The checker inspects all direct children of each output port. A class match alon
 
 For an OS update comparison, keep the same OCLP build and record any root patch reapplication or EFI rebuild separately. Compare the OS build, effective `tbdp` value, output class, launch daemon configuration, and sink ownership before and after. With the source logged in, confirm a second native display appears and disappears on the source with Command–F2 entry and exit. Repeat at the receiver login window and after sign-in. Check the receiver service is available for another cycle.
 
-The results above apply to the manually configured 2.5.1 system. The development branch has not been boot-tested with this setup. This proposal includes no installer or firmware changes.
+This proposal includes only documentation and the read-only checker. The experimental receiver, EFI integration and audio helper are separate. No Apple binaries, machine configurations or automatic changes are included.
